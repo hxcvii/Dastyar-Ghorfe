@@ -226,10 +226,11 @@ function analyze(){
   else if(D==null){st='check';why='داده ناسازگار است (فروش نسبت به گزارش قبل کم شده)'}
   else if(pct<s.weak&&age>=s.staleAge){st='stop';why='راکد: پس از '+fa(age)+' روز فقط '+fa(pct)+'٪ فروخته شده؛ تخفیف یا تغییر چیدمان'}
   else if(weak){st='check';why='فروش ضعیف ('+fa(pct)+'٪ در '+fa(age)+' روز)؛ چیدمان یا تخفیف بررسی شود'}
-  else if(stock===0||(D>0&&stock<=D*s.L)){st='short';why=stock===0?'موجودی تمام شده':'موجودی فقط '+fa(cover)+' روز دوام دارد (تأمین '+fa(s.L)+' روز)';order=q}
+  else if(stock===0||(D>0&&stock<=D*s.L)){st='short';why=stock===0?'موجودی تمام شده':'موجودی کم است؛ تا رسیدن کالا (تأمین '+fa(s.L)+' روز) تمام می‌شود';order=q}
   else if(D>0&&q>0){st='buy';why='موجودی کمتر از مصرف دوره سفارش به‌اضافه ذخیره اطمینان است';order=q}
   else{st='ok';why=pct<s.weak?'هنوز برای قضاوت درباره فروش زود است':'موجودی کافی است';order=0}
-  const cat=ov.cat&&CL.includes(ov.cat)?ov.cat:(CL.includes(guessCat(name))?guessCat(name):'سایر');
+  const byName=CL.filter(c=>c!=='سایر'&&name.includes(c)).sort((a,b)=>b.length-a.length)[0];
+  const cat=ov.cat&&CL.includes(ov.cat)?ov.cat:(byName||(CL.includes(guessCat(name))?guessCat(name):'سایر'));
   return {code,name,origName,sup,cat,qty,sold,calc,stock,diff,pct,D,prevD,cover,age,order,st,why,weak,rows,hist:h,date:last.date,ov};
  });
 }
@@ -256,7 +257,7 @@ function modelOf(n){let m=/^(.*?\d{3,}[A-Za-z-]*)\s+(\S.*)$/.exec(n);if(m)return
 function groupModels(x){const g=new Map();for(const p of x){const m=modelOf(p.name),e=g.get(m.model)||{model:m.model,items:[]};e.items.push(Object.assign({},p,{color:m.color}));g.set(m.model,e)}return[...g.values()]}
 const ORD=()=>saved.meta.orders||{}, isOrd=c=>!!ORD()[c];
 const oDays=c=>{const o=ORD()[c],t=jtoday();return o&&o.d&&t?jday(t)-jday(o.d):null};
-const single=p=>{const d=isOrd(p.code),n=oDays(p.code);return `<div class="ord" style="${d?'opacity:.5':''}"><button class="nm" data-code="${esc(p.code)}" style="${d?'text-decoration:line-through':''}">${esc(p.name)}<small>${tag(p)} موجودی ${fa(p.stock)}${p.cover!=null?' · دوام حدود '+fa(p.cover)+' روز':''}${d&&n!=null?' · '+(n?fa(n)+' روز پیش':'امروز')+' سفارش شد':''}</small></button><button data-done="${esc(p.code)}" style="flex:none">${d?'برگشت':'سفارش شد'}</button></div>`};
+const single=p=>{const d=isOrd(p.code),n=oDays(p.code);return `<div class="ord" style="${d?'opacity:.5':''}"><button class="nm" data-code="${esc(p.code)}" style="${d?'text-decoration:line-through':''}">${esc(p.name)}<small>${tag(p)} موجودی ${fa(p.stock)}${d&&n!=null?' · '+(n?fa(n)+' روز پیش':'امروز')+' سفارش شد':''}</small></button><button data-done="${esc(p.code)}" style="flex:none">${d?'برگشت':'سفارش شد'}</button></div>`};
 const grp=m=>`<div class="ord" style="display:block"><b>${esc(m.model)}</b> <span class="m">${fa(m.items.length)} رنگ</span><div>${m.items.map(p=>`<button data-done="${esc(p.code)}" class="cl ${p.st==='short'?'s':''} ${isOrd(p.code)?'d':''}">${esc(p.color||'بدون رنگ')} · ${fa(p.stock)}</button>`).join('')}</div></div>`;
 const listLines=x=>groupModels(x).map(m=>m.items.length<2&&!m.items[0].color?'• '+m.items[0].name:'• '+m.model+': '+m.items.map(p=>p.color||'بدون رنگ').join('، '));
 const remind=()=>{const x=buyList().filter(p=>isOrd(p.code)&&(oDays(p.code)??0)>=3);
@@ -332,7 +333,9 @@ rep(){
 },
 rev(){
  const n=P.filter(p=>!p.ov.cat).length;
- return sub('بازبینی دسته‌ها')+`<div class="row" style="margin-bottom:10px"><button data-rv="${RV==='new'?'all':'new'}">${RV==='new'?'نمایش همه':'فقط تأییدنشده‌ها'}</button></div>
+ return sub('بازبینی دسته‌ها')+`<div class="card"><h3>افزودن دسته جدید</h3><div class="help">دسته‌ای که در لیست نیست را اینجا بسازید. کالاهایی که اسمشان شامل نام دسته باشد خودکار در آن قرار می‌گیرند.</div><div class="row"><input id="newcat" placeholder="مثلاً: تاپ زنانه"><button class="main" id="addCat">افزودن</button></div></div>
+ <div class="card"><h3>انتقال گروهی به یک دسته</h3><div class="help">بخشی از نام کالا را بنویسید (مثلاً «تاپ»)، دسته مقصد را انتخاب کنید و «انتقال همه نتایج» را بزنید.</div><input id="rq" value="${esc(rq)}" placeholder="جستجوی نام یا کد کالا" style="margin-bottom:8px"><select id="rbulk" style="margin-bottom:8px">${cats().map(c=>`<option>${esc(c)}</option>`).join('')}</select><button id="rbulkgo" style="width:100%">انتقال همه نتایج</button></div>
+ <div class="row" style="margin-bottom:10px"><button data-rv="${RV==='new'?'all':'new'}">${RV==='new'?'نمایش همه':'فقط تأییدنشده‌ها'}</button></div>
  <div class="note info">دسته هر کالا حدس زده شده است. با انتخاب دسته، همان لحظه ذخیره و تأیید می‌شود. روی نام بزنید تا نام یا قیمت را هم اصلاح کنید. <b id="rcount">${fa(n)}</b> مورد تأییدنشده مانده است.</div>
  <button id="rall" style="width:100%;margin-bottom:10px">تأیید همه حدس‌های تأییدنشده (جز «سایر»)</button><div id="ritems">${revItems()}</div>`;
 },
@@ -357,14 +360,19 @@ function listItems(){
  const l=filtered().filter(p=>(!q||norm(en(p.name)).includes(q)||p.code.includes(q))&&(!F.st||(F.st==='weak'?p.weak:F.st==='low'?p.stock<=2:p.st===F.st)));
  const S={pri:(a,b)=>PRI[a.st]-PRI[b.st]||(a.cover??1e9)-(b.cover??1e9),sales:(a,b)=>(b.D??-1)-(a.D??-1),pct:(a,b)=>(a.pct??0)-(b.pct??0),stock:(a,b)=>b.stock-a.stock,name:(a,b)=>a.name.localeCompare(b.name,'fa')};
  l.sort(S[F.sort]||S.pri);
- return `<div class="m" style="margin:0 4px 6px">${fa(l.length)} کالا</div>`+(l.slice(0,limit).map(p=>item(p,p.order>0?`<span class="o">نیاز به خرید</span> · موجودی ${fa(p.stock)}${p.cover!=null?' · دوام '+fa(p.cover)+' روز':''} · ${esc(p.cat)}`:null)).join('')||'<div class="empty">کالایی پیدا نشد.</div>')+(l.length>limit?'<button id="more" style="width:100%">نمایش بیشتر</button>':'');
+ return `<div class="m" style="margin:0 4px 6px">${fa(l.length)} کالا</div>`+(l.slice(0,limit).map(p=>item(p,p.order>0?`<span class="o">نیاز به خرید</span> · موجودی ${fa(p.stock)} · ${esc(p.cat)}`:null)).join('')||'<div class="empty">کالایی پیدا نشد.</div>')+(l.length>limit?'<button id="more" style="width:100%">نمایش بیشتر</button>':'');
 }
-function revItems(){
+function revList(){
  let l=P.slice().sort((a,b)=>(a.cat!=='سایر')-(b.cat!=='سایر')||a.name.localeCompare(b.name,'fa'));
  if(RV==='new')l=l.filter(p=>!p.ov.cat);
+ const q=norm(rq);if(q)l=l.filter(p=>p.name.includes(q)||String(p.code).includes(q));
+ return l;
+}
+function revItems(){
+ const l=revList();
  return `<div class="m" style="margin:0 4px 6px">${fa(l.length)} کالا</div>`+l.slice(0,rlimit).map(p=>`<div class="card"><button class="item" style="border:0;padding:0;margin:0 0 6px;background:none;min-height:0" data-code="${esc(p.code)}"><span class="n">${esc(p.name)}</span></button><select data-rcat="${esc(p.code)}">${cats().map(c=>`<option ${c===p.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></div>`).join('')+(l.length>rlimit?'<button id="rmore" style="width:100%">نمایش بیشتر</button>':'');
 }
-let rdate='';
+let rdate='',rq='';
 function render(){
  P=analyze();
  const R=reports(), last=R.length?R[R.length-1].date:null, t=jtoday(), old=last&&t?jday(t)-jday(last):0;
@@ -387,7 +395,7 @@ function openProduct(code){
  const p=P.find(x=>x.code===code); if(!p)return; const o=p.ov, s=settings();
  $('#sheetBody').innerHTML=`<div class="row"><b style="flex:4;line-height:1.6">${esc(p.name)}</b><button id="close">بستن</button></div>
  <p style="margin:6px 0">${tag(p)} ${esc(p.why)}</p>
- <div class="card"><dl><dt>کد</dt><dd>${faS(p.code)}</dd><dt>دسته / تأمین‌کننده</dt><dd>${esc(p.cat)} / ${esc(p.sup)}</dd><dt>خرید / فروش</dt><dd>${fa(p.qty)} / ${fa(p.sold)} (${fa(p.pct)}٪)</dd><dt>موجودی محاسباتی</dt><dd>${fa(p.calc)}</dd><dt>فروش روزانه</dt><dd>${fa(p.D,2)}</dd><dt>دوره قبل</dt><dd>${fa(p.prevD,2)}</dd><dt>پوشش موجودی</dt><dd>${p.cover==null?'—':fa(p.cover)+' روز'}</dd><dt>سن کالا</dt><dd>${fa(p.age)} روز</dd><dt>نیاز به خرید</dt><dd>${p.order==null?'قابل محاسبه نیست':p.order>0?'بله':'خیر'}</dd></dl><div class="bar"><i style="width:${Math.min(100,p.pct||0)}%"></i></div>${spark(p)}</div>
+ <div class="card"><dl><dt>کد</dt><dd>${faS(p.code)}</dd><dt>دسته / تأمین‌کننده</dt><dd>${esc(p.cat)} / ${esc(p.sup)}</dd><dt>خرید / فروش</dt><dd>${fa(p.qty)} / ${fa(p.sold)} (${fa(p.pct)}٪)</dd><dt>موجودی محاسباتی</dt><dd>${fa(p.calc)}</dd><dt>فروش روزانه</dt><dd>${fa(p.D,2)}</dd><dt>دوره قبل</dt><dd>${fa(p.prevD,2)}</dd><dt>سن کالا</dt><dd>${fa(p.age)} روز</dd><dt>نیاز به خرید</dt><dd>${p.order==null?'قابل محاسبه نیست':p.order>0?'بله':'خیر'}</dd></dl><div class="bar"><i style="width:${Math.min(100,p.pct||0)}%"></i></div>${spark(p)}</div>
  <div class="card"><b>خریدها</b>${p.rows.map(r=>`<div class="m">${faS(r[4])} · رسید ${faS(r[2])} · فاکتور ${faS(r[3])} · خرید ${fa(r[6])} · فروش ${fa(r[8])}</div>`).join('')}</div>
  <div class="card"><label>نام کالا (خالی = نام گزارش)</label><input id="oname" value="${esc(o.name||'')}" placeholder="${esc(p.origName)}">
  <label>دسته‌بندی</label><select id="ocat">${cats().map(c=>`<option ${c===p.cat?'selected':''}>${esc(c)}</option>`).join('')}</select>
@@ -401,7 +409,7 @@ function openProduct(code){
 /* ================= دستیار ================= */
 function ask(i){
  const l=filtered(), lines=(x,f)=>x.length?x.slice(0,10).map(p=>`<button class="ord nm" style="width:100%;display:block;border-bottom:1px dashed var(--line);border-radius:0;padding:8px 0" data-code="${esc(p.code)}">${esc(p.name)}<small>${f(p)}</small></button>`).join('')+(x.length>10?`<div class="m">و ${fa(x.length-10)} مورد دیگر</div>`:''):'<p>فعلاً موردی نیست.</p>';
- if(i===0)return lines(l.filter(p=>p.order>0).sort((a,b)=>(a.cover??0)-(b.cover??0)),p=>'موجودی '+fa(p.stock)+(p.cover!=null?' · دوام '+fa(p.cover)+' روز':''));
+ if(i===0)return lines(l.filter(p=>p.order>0).sort((a,b)=>(a.cover??0)-(b.cover??0)),p=>'موجودی '+fa(p.stock));
  if(i===1){const x=l.filter(p=>p.st==='stop');return x.length?lines(x,p=>esc(p.why)):'<p>هنوز کالایی به سن راکد نرسیده است. موارد کم‌فروش که بهتر است فعلاً سفارش ندهید:</p>'+lines(l.filter(p=>p.age>=14&&p.pct<10).sort((a,b)=>b.stock-a.stock),p=>fa(p.pct)+'٪ در '+fa(p.age)+' روز، موجودی '+fa(p.stock))}
  if(i===2)return lines(l.filter(p=>p.st==='short').sort((a,b)=>a.stock-b.stock),p=>'موجودی '+fa(p.stock));
  if(i===3){const c=catStats(l);return c.length?`<p>${esc(c[0].c)} با ${fa(c[0].pct)}٪ فروش از خرید بهترین بوده است. سن خرید دسته‌ها یکسان نیست.</p>`:'<p>داده‌ای نیست.</p>'}
@@ -519,7 +527,7 @@ function exportAll(){
   {name:'Dashboard',rows:[['شاخص','مقدار'],['کالای بررسی‌شده',P.length],...Object.entries(ST).map(([k,t])=>[t,P.filter(p=>p.st===k).length]),['کالای ضعیف',P.filter(p=>p.weak).length],['مجموع خرید',P.reduce((a,p)=>a+p.qty,0)],['مجموع فروش',P.reduce((a,p)=>a+p.sold,0)]]},
   {name:'Products',wide:1,rows:[['کد کالا','نام','دسته‌بندی','تأمین‌کننده','قیمت خرید','قیمت فروش'],...P.map(p=>[p.code,p.name,p.cat,p.sup,p.ov.buy??'',p.ov.sell??''])]},
   {name:'Reports',wide:1,rows:[['تاریخ گزارش',...HEAD],...reports().flatMap(r=>r.rows.map(x=>[r.date,...x.map(v=>v??'')]))]},
-  {name:'Product Analysis',wide:1,rows:[['کد کالا','نام','دسته','خرید','فروش','درصد فروش','موجودی','فروش روزانه','پوشش (روز)','سن (روز)','وضعیت','دلیل'],...P.map(p=>[p.code,p.name,p.cat,p.qty,p.sold,R(p.pct),p.stock,R(p.D),R(p.cover),p.age,ST[p.st],p.why])]},
+  {name:'Product Analysis',wide:1,rows:[['کد کالا','نام','دسته','خرید','فروش','درصد فروش','موجودی','فروش روزانه','سن (روز)','وضعیت','دلیل'],...P.map(p=>[p.code,p.name,p.cat,p.qty,p.sold,R(p.pct),p.stock,R(p.D),p.age,ST[p.st],p.why])]},
   {name:'Purchase Suggestions',wide:1,rows:[['کد کالا','نام','تأمین‌کننده','وضعیت','موجودی','فروش روزانه','دلیل'],...P.filter(p=>p.order>0).sort((a,b)=>a.sup.localeCompare(b.sup,'fa')).map(p=>[p.code,p.name,p.sup,ST[p.st],p.stock,R(p.D),p.why])]},
   {name:'Settings',rows:[['پارامتر','مقدار'],...SETS.map(([k,t])=>[t,s[k]])]}
  ]));
@@ -644,7 +652,9 @@ document.addEventListener('click',async e=>{
  }
  else if(d.rv!=null){RV=d.rv;rlimit=40;render()}
  else if(b.id==='rmore'){rlimit+=40;$('#ritems').innerHTML=revItems()}
- else if(b.id==='rall'){if(d.sure){const x=P.filter(p=>!p.ov.cat&&p.cat!=='سایر');for(const p of x)await persist('ov',p.code,Object.assign({},p.ov,{cat:p.cat}));render();toast('تأیید شد: '+fa(x.length)+' کالا')}else{b.dataset.sure=1;b.textContent='مطمئنید؟ دوباره بزنید'}}
+ else if(b.id==='addCat'){const v=norm($('#newcat').value);if(!v)return toast('نام دسته را بنویسید.');if(cats().includes(v))return toast('این دسته از قبل هست.');if(await persist('meta','cats',{list:[...cats().filter(c=>c!=='سایر'),v,'سایر'].join('\n')})){render();toast('دسته «'+v+'» اضافه شد.')}}
+  else if(b.id==='rbulkgo'){if(!norm(rq))return toast('اول بخشی از نام کالا را در جستجو بنویسید.');const x=revList(),c=$('#rbulk').value;if(!x.length)return toast('کالایی پیدا نشد.');if(d.sure){for(const p of x)await persist('ov',p.code,Object.assign({},p.ov,{cat:c}));render();toast(fa(x.length)+' کالا به «'+c+'» رفت.')}else{b.dataset.sure=1;b.textContent=fa(x.length)+' کالا به «'+c+'» برود؟ دوباره بزنید'}}
+  else if(b.id==='rall'){if(d.sure){const x=P.filter(p=>!p.ov.cat&&p.cat!=='سایر');for(const p of x)await persist('ov',p.code,Object.assign({},p.ov,{cat:p.cat}));render();toast('تأیید شد: '+fa(x.length)+' کالا')}else{b.dataset.sure=1;b.textContent='مطمئنید؟ دوباره بزنید'}}
  else if(d.code)openProduct(d.code);
  else if(d.ons!=null){onlyShort=d.ons==='1';render()}
  else if(d.img)makeImg(d.img)
@@ -675,7 +685,7 @@ document.addEventListener('click',async e=>{
  else if(b.id==='bkup')backup();
  else if(b.id==='tmpl')saveFile('report-template.xlsx',xlsxBuild([{name:'Report',rows:[HEAD]}]));
 });
-document.addEventListener('input',e=>{if(e.target.id==='q'){F.q=e.target.value;limit=40;$('#items').innerHTML=listItems()}else if(e.target.id==='rdate')rdate=e.target.value});
+document.addEventListener('input',e=>{if(e.target.id==='q'){F.q=e.target.value;limit=40;$('#items').innerHTML=listItems()}else if(e.target.id==='rdate')rdate=e.target.value;else if(e.target.id==='rq'){rq=e.target.value;rlimit=40;$('#ritems').innerHTML=revItems()}});
 document.addEventListener('change',async e=>{
  const t=e.target;
  if(t.id==='fcat'){F.cat=t.value;answer='';render()}
