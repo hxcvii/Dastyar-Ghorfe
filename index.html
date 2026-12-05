@@ -156,6 +156,14 @@ function reports(){
  return Object.keys(m).sort().map(date=>({date,rows:m[date]}));
 }
 
+/* ===== نصب به‌صورت اپ ===== */
+let dip=null;
+const isApp=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;if(typeof render==='function'&&tab==='home')render()});
+addEventListener('appinstalled',()=>{dip=null;if(typeof render==='function')render();toast('اپ نصب شد.')});
+const installCard=()=>isApp()||!dip?'':`<div class="note info"><div class="row"><span>دستیار غرفه را روی صفحه اصلی گوشی نصب کنید.</span><button class="main" id="doInstall" style="flex:none">نصب اپ</button></div></div>`;
+const installHelp=()=>isApp()||dip||db||location.protocol!=='https:'?'':`<div class="m" style="margin:0 4px 8px">برای نصب: در Chrome منوی ⋮ ← «Install app» یا «Add to Home screen». در آیفون: Safari ← Share ← Add to Home Screen. اگر لینک را از تلگرام یا اینستاگرام باز کرده‌اید، اول در Chrome باز کنید.</div>`;
+
 /* ===== همگام‌سازی ابری (فقط نسخه گیت‌هاب) ===== */
 const SB={u:'https://vltmfogjeryjtayvqhnf.supabase.co',k:'sb_publishable_7xhzKEglfkEtAnkaTRuPtQ_NddDrQDs'};
 const SY=()=>{try{return JSON.parse(localStorage.getItem('gharfe-sync')||'{}')}catch(e){return{}}};
@@ -276,7 +284,7 @@ home(){
  const need=l.filter(p=>(p.st==='short'||p.st==='buy')&&p.order>0);
  const kpi=(n,t,go,k)=>`<button class="card kpi k-${k}" data-go="${go}"><b>${fa(n)}</b><span>${t}</span></button>`;
  const chip=(n,t,go)=>`<button data-go="${go}">${t} <b>${fa(n)}</b></button>`;
- return filterBar()+
+ return installCard()+filterBar()+
  `<div class="hero"><small>امروز</small><b>${need.length?`${fa(need.length)} کالا باید تأمین شود`:'همه کالاها تأمین است'}</b><small>${c('short')?`${fa(c('short'))} کالا در خطر اتمام است. `:''}${c('check')?`${fa(c('check'))} کالا نیاز به بررسی دارد.`:''}</small>${need.length?'<button data-tab="buy">دیدن لیست خرید</button>':''}</div>
  <div class="grid">${kpi(c('short'),'کسری','short','red')}${kpi(c('buy'),'خرید مجدد','buy','green')}${kpi(c('check'),'نیاز به بررسی','check','amber')}</div>
  <div class="card"><div class="row"><span>فروش کل</span><b style="text-align:left">${fa(sold)} از ${fa(qty)} عدد (${fa(qty?sold/qty*100:0)}٪)</b></div><div class="bar"><i style="width:${qty?sold/qty*100:0}%"></i></div></div>
@@ -309,7 +317,7 @@ supcmp(){const s=settings(),R=sups().map(sp=>{const x=P.filter(p=>p.sup===sp),r=
 more(){
  const lk=(t,d,go)=>`<button class="link card" data-tab="${go}"><span>${t}<small>${d}</small></span><i class="chev"></i></button>`;
  const n=P.filter(p=>!p.ov.cat).length;
- return syncCard()+`${storeNote?`<div class="note">${storeNote}</div>`:''}`+lk('گزارش‌ها و ورود اطلاعات','ورود از Excel یا عکس، تاریخچه گزارش‌ها','rep')+lk('بازبینی دسته و نام کالاها',`${fa(n)} کالا هنوز تأیید نشده`,'rev')+lk('از دستیار بپرس','پرسش‌های آماده و پرسش آزاد','ask')+lk('تنظیمات و قوانین','زمان تأمین، ذخیره اطمینان، دسته‌ها','set')+lk('مقایسه تأمین‌کننده‌ها','کدام تأمین‌کننده کالای پرفروش‌تر داده','supcmp')+lk('پشتیبان‌گیری و خروجی','فایل Excel، نسخه پشتیبان','bak');
+ return installCard()+installHelp()+syncCard()+`${storeNote?`<div class="note">${storeNote}</div>`:''}`+lk('گزارش‌ها و ورود اطلاعات','ورود از Excel یا عکس، تاریخچه گزارش‌ها','rep')+lk('بازبینی دسته و نام کالاها',`${fa(n)} کالا هنوز تأیید نشده`,'rev')+lk('از دستیار بپرس','پرسش‌های آماده و پرسش آزاد','ask')+lk('تنظیمات و قوانین','زمان تأمین، ذخیره اطمینان، دسته‌ها','set')+lk('مقایسه تأمین‌کننده‌ها','کدام تأمین‌کننده کالای پرفروش‌تر داده','supcmp')+lk('پشتیبان‌گیری و خروجی','فایل Excel، نسخه پشتیبان','bak');
 },
 rep(){
  const R=reports();
@@ -647,7 +655,8 @@ document.addEventListener('click',async e=>{
   if(d.share&&navigator.share){try{await navigator.share({text:t});return}catch(err){if(err.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(t);toast('کپی شد.')}catch(x2){$('#sheetBody').innerHTML=`<button id="close">بستن</button><p>متن را نگه دارید و کپی کنید:</p><pre style="white-space:pre-wrap;user-select:all">${esc(t)}</pre>`;$('#sheet').style.display='flex'}
  }
- else if(b.id==='syConnect'){const v=$('#sypass').value.trim();if(v.length<6)return toast('رمز باید دست‌کم ۶ نویسه باشد.');setSY({pass:v,base:null,dirty:true});syMsg='';await syncNow();render();if(!SY().pass)toast(syMsg)}
+ else if(b.id==='doInstall'){if(!dip)return;dip.prompt();try{await dip.userChoice}catch(e){}dip=null;render()}
+  else if(b.id==='syConnect'){const v=$('#sypass').value.trim();if(v.length<6)return toast('رمز باید دست‌کم ۶ نویسه باشد.');setSY({pass:v,base:null,dirty:true});syMsg='';await syncNow();render();if(!SY().pass)toast(syMsg)}
   else if(b.id==='syNow'){await syncNow();render()}
   else if(b.id==='syOff'){try{localStorage.removeItem('gharfe-sync')}catch(e){}syMsg='';render()}
   else if(b.id==='saveSet'){
