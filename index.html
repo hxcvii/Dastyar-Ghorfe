@@ -117,11 +117,12 @@ function guessCat(n){
  if(/ساق|مچی|بوگارو|بروسکا|فنسی|سفید برفی|کامفی|کش انگلیسی|ورساچ|polo|کاپرون/i.test(n))return 'جوراب';
  return 'سایر';
 }
-const DEF={L:2,gap:0,S:3,weak:30,weakAge:30,staleAge:90,minDays:7,oldReport:45};
+const DEF={L:2,gap:0,S:3,sellPct:80,weak:30,weakAge:30,staleAge:90,minDays:7,oldReport:45};
 const SETS=[
  ['L','زمان تأمین (روز)','از سفارش تا رسیدن کالا به غرفه. شما گفتید ۱ تا ۲ روز.',0],
  ['gap','فاصله بین دو سفارش (روز)','هر چند روز یک بار سفارش می‌دهید؟ اگر نمی‌دانید ۰ بگذارید.',0],
  ['S','ذخیره اطمینان (عدد برای هر کالا)','هر چه بیشتر باشد، کالا زودتر وارد لیست خرید می‌شود تا قفسه خالی نماند.',1],
+ ['sellPct','درصد فروش برای خرید مجدد','وقتی این درصد از خرید فروخته شد، کالا در لیست خرید می‌آید، حتی اگر موجودی هنوز کافی به‌نظر برسد. ۰ = غیرفعال.',1],
  ['weak','آستانه فروش ضعیف (درصد)','کالایی که کمتر از این درصد خریدش فروخته شده، ضعیف حساب می‌شود.',1],
  ['weakAge','حداقل سن کالا برای ضعیف شمردن (روز)','کالای تازه‌خریده‌شده زود قضاوت نمی‌شود.',1],
  ['staleAge','سن کالای راکد (روز)','ضعیف و قدیمی‌تر از این: توقف خرید.',1],
@@ -228,7 +229,8 @@ function analyze(){
   else if(weak){st='check';why='فروش ضعیف ('+fa(pct)+'٪ در '+fa(age)+' روز)؛ چیدمان یا تخفیف بررسی شود'}
   else if(stock===0||(D>0&&stock<=D*s.L)){st='short';why=stock===0?'موجودی تمام شده':'موجودی کم است؛ تا رسیدن کالا (تأمین '+fa(s.L)+' روز) تمام می‌شود';order=q}
   else if(D>0&&q>0){st='buy';why='موجودی کمتر از مصرف دوره سفارش به‌اضافه ذخیره اطمینان است';order=q}
-  else{st='ok';why=pct<s.weak?'هنوز برای قضاوت درباره فروش زود است':'موجودی کافی است';order=0}
+  else if(D>0&&s.sellPct>0&&pct>=s.sellPct-1e-9){st='buy';why=fa(pct)+'٪ خرید فروخته شده؛ فقط '+fa(stock)+' عدد مانده';order=Math.max(q,1)}
+  else{st='ok';why=pct<s.weak?'هنوز برای قضاوت درباره فروش زود است':D>0?'موجودی کافی است؛ حداقل لازم '+fa(Math.ceil(D*(s.L+s.gap)+s.S))+' عدد':'موجودی کافی است';order=0}
   const byName=CL.filter(c=>c!=='سایر'&&name.includes(c)).sort((a,b)=>b.length-a.length)[0];
   const cat=ov.cat&&CL.includes(ov.cat)?ov.cat:(byName||(CL.includes(guessCat(name))?guessCat(name):'سایر'));
   return {code,name,origName,sup,cat,qty,sold,calc,stock,diff,pct,D,prevD,cover,age,order,st,why,weak,rows,hist:h,date:last.date,ov};
@@ -397,7 +399,7 @@ function openProduct(code){
  <p style="margin:6px 0">${tag(p)} ${esc(p.why)}</p>
  <div class="card"><dl><dt>کد</dt><dd>${faS(p.code)}</dd><dt>دسته / تأمین‌کننده</dt><dd>${esc(p.cat)} / ${esc(p.sup)}</dd><dt>خرید / فروش</dt><dd>${fa(p.qty)} / ${fa(p.sold)} (${fa(p.pct)}٪)</dd><dt>موجودی محاسباتی</dt><dd>${fa(p.calc)}</dd><dt>فروش روزانه</dt><dd>${fa(p.D,2)}</dd><dt>دوره قبل</dt><dd>${fa(p.prevD,2)}</dd><dt>سن کالا</dt><dd>${fa(p.age)} روز</dd><dt>نیاز به خرید</dt><dd>${p.order==null?'قابل محاسبه نیست':p.order>0?'بله':'خیر'}</dd></dl><div class="bar"><i style="width:${Math.min(100,p.pct||0)}%"></i></div>${spark(p)}</div>
  <div class="card"><b>خریدها</b>${p.rows.map(r=>`<div class="m">${faS(r[4])} · رسید ${faS(r[2])} · فاکتور ${faS(r[3])} · خرید ${fa(r[6])} · فروش ${fa(r[8])}</div>`).join('')}</div>
- <div class="card"><label>نام کالا (خالی = نام گزارش)</label><input id="oname" value="${esc(o.name||'')}" placeholder="${esc(p.origName)}">
+ <div class="card"><label>نام کالا</label><input id="oname" value="${esc(p.name)}">
  <label>دسته‌بندی</label><select id="ocat">${cats().map(c=>`<option ${c===p.cat?'selected':''}>${esc(c)}</option>`).join('')}</select>
  <label>موجودی شمارش‌شده (خالی = استفاده از محاسبه)</label><input id="ocount" inputmode="numeric" value="${p.diff!=null?p.stock:''}">
  <label><input type="checkbox" id="oacc" style="width:auto;min-height:0" ${o.accept?'checked':''}> اختلاف شمارش را تأیید می‌کنم و مبنا باشد</label>
